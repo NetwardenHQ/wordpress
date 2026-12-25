@@ -61,11 +61,19 @@ echo "Publishing to the agent repository..."
 R2_BUCKET="${NETWARDEN_AGENT_REPO_BUCKET:-netwarden-agent-repo}"
 DEST_KEY="netwarden-wordpress-latest.zip"
 
+# Credentials: exported values win; otherwise the netwarden-publish-secrets
+# Secret in the cluster, through the Netwarden checkout this plugin is a
+# submodule of (iac/lib/publish-secret.sh).
+PUBLISH_HELPER="$(cd "$(dirname "$0")" && pwd)/../../iac/lib/publish-secret.sh"
 if [ -z "${R2_ACCESS_KEY_ID:-}" ] || [ -z "${R2_SECRET_ACCESS_KEY:-}" ] || [ -z "${R2_ACCOUNT_ID:-}" ]; then
-    echo "✗ Missing R2 credentials — nothing was published."
-    echo "  Export R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY"
-    echo "  (values live in the netwarden repo's secrets/release.env), then re-run."
-    exit 1
+    if [ ! -r "$PUBLISH_HELPER" ]; then
+        echo "✗ Missing R2 credentials and not inside the Netwarden repository — nothing was published."
+        echo "  Export R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY, then re-run."
+        exit 1
+    fi
+    # shellcheck source=/dev/null
+    source "$PUBLISH_HELPER"
+    publish_secret_export R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY || { echo "✗ Nothing was published."; exit 1; }
 fi
 
 # AWS_PROFILE is cleared on purpose: sibling scripts export AWS_PROFILE=epistles,
